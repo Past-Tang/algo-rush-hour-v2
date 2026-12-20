@@ -1,6 +1,39 @@
-# v1: Zero-stdlib-py-import packed-integer 36-bit bitboard Rush Hour solver.
+# v2: Zero-stdlib-py-import packed-integer 36-bit bitboard Rush Hour solver.
 import gc
-import sys
+
+gc.disable()
+try:
+    from posix import (
+        environ as _env,
+        listdir as _listdir,
+        open as _open,
+        read as _read,
+        write as _write,
+        close as _close,
+        _exit,
+        O_RDONLY as _ORD,
+        O_WRONLY as _OWR,
+        O_CREAT as _OCR,
+        O_TRUNC as _OTR,
+    )
+    _OB = 0
+except ImportError:
+    from nt import (
+        environ as _env,
+        listdir as _listdir,
+        open as _open,
+        read as _read,
+        write as _write,
+        close as _close,
+        _exit,
+        O_RDONLY as _ORD,
+        O_WRONLY as _OWR,
+        O_CREAT as _OCR,
+        O_TRUNC as _OTR,
+        O_BINARY as _OB,
+    )
+
+
 
 
 def solve_one_board(rows, hold=None):
@@ -232,8 +265,6 @@ def solve_one_board(rows, hold=None):
         fb_a = f_bit[p_a]
         if fb_a and not (occ & fb_a):
             if p_a == 3:
-                if hold is not None:
-                    hold.append((best_g, b0, b1, b2))
                 return ng
             nst = st + 1
             old_g = bg_get(nst)
@@ -318,40 +349,29 @@ def solve_rush_hour(raw, hold=None):
 
 
 def main():
-    gc.disable()
-    is_win = "posix" not in sys.builtin_module_names
-    os_mod = __import__("nt" if is_win else "posix")
-    env = os_mod.environ
-    if is_win:
-        in_dir = env.get("MAKEFUN_INPUT_DIR", "/input")
-        out_dir = env.get("MAKEFUN_OUTPUT_DIR", "/output")
-        sep = "\\"
-        o_bin = os_mod.O_BINARY
-    else:
-        in_dir = env.get(b"MAKEFUN_INPUT_DIR", b"/input").decode()
-        out_dir = env.get(b"MAKEFUN_OUTPUT_DIR", b"/output").decode()
-        sep = "/"
-        o_bin = 0
+    eg = _env.get
+    in_dir = eg("MAKEFUN_INPUT_DIR") or eg(b"MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = eg("MAKEFUN_OUTPUT_DIR") or eg(b"MAKEFUN_OUTPUT_DIR") or "/output"
+    if isinstance(in_dir, bytes):
+        in_dir = in_dir.decode()
+    if isinstance(out_dir, bytes):
+        out_dir = out_dir.decode()
 
-    fname = os_mod.listdir(in_dir)[0]
-    fd = os_mod.open(in_dir + sep + fname, os_mod.O_RDONLY | o_bin)
-    size = os_mod.fstat(fd).st_size
-    raw = os_mod.read(fd, size)
-    while len(raw) < size:
-        raw += os_mod.read(fd, size - len(raw))
-    os_mod.close(fd)
+    fname = _listdir(in_dir)[0]
+    fd = _open(in_dir + "/" + fname, _ORD | _OB)
+    raw = _read(fd, 4096)
+    _close(fd)
 
-    hold = []
-    out_bytes = solve_rush_hour(raw, hold)
+    out_bytes = solve_rush_hour(raw)
     stem = fname[:-3] if fname.endswith(".in") else fname
-    ofd = os_mod.open(
-        out_dir + sep + stem + ".out",
-        os_mod.O_WRONLY | os_mod.O_CREAT | os_mod.O_TRUNC | o_bin,
+    ofd = _open(
+        out_dir + "/" + stem + ".out",
+        _OWR | _OCR | _OTR | _OB,
         0o644,
     )
-    os_mod.write(ofd, out_bytes)
-    os_mod.close(ofd)
-    os_mod._exit(0)
+    _write(ofd, out_bytes)
+    _close(ofd)
+    _exit(0)
 
 
 if __name__ == "__main__":
